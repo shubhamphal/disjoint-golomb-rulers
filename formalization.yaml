@@ -1,0 +1,122 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Disproof of the Disjoint Golomb Rulers Conjecture"
+  description: >-
+    Unconditional Lean 4 disproof of the Disjoint Golomb Rulers Conjecture of
+    Xiu, Fan, and Liang (arXiv:1405.4535, Conjecture 1, 2014) and Xu, Xiu, Fan,
+    and Liang (arXiv:2409.14409, Conjecture 1, 2024), with companion LaTeX
+    manuscript in paper/disjoint_golomb_rulers.tex. Establishes from scratch
+    that the minimum interval scope for two disjoint 9-mark Golomb rulers is
+    H(2, 9) = 46, while the 46-element punctured positive-integer interval
+    A = {1, ..., 47} \ {2} contains no two disjoint 9-mark Golomb rulers.
+  authors:
+    - "Shubham Milind Phal"
+    - "Gemini (Google DeepMind)"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Shubham Milind Phal"
+
+classification:
+  arxiv: ["math.CO", "math.NT"]
+  msc2020: ["05B10", "11B75", "05D05"]
+
+sources:
+  - title: "A Counterexample to the Disjoint Golomb Rulers Conjecture"
+    authors:
+      - "Shubham Milind Phal"
+      - "Gemini (Google DeepMind)"
+    type: "original-proof"
+    location: "paper/disjoint_golomb_rulers.tex"
+    relationship: "other"
+    note: "Original disproof first presented here together with its standalone AMS LaTeX exposition (paper/disjoint_golomb_rulers.tex, paper/disjoint_golomb_rulers.pdf)."
+    license: "Apache-2.0"
+    author_endorsement: "participated"
+  - title: "On Disjoint Golomb Rulers"
+    authors:
+      - "Baoxin Xiu"
+      - "Changjun Fan"
+      - "Meilian Liang"
+    id: "https://arxiv.org/abs/1405.4535"
+    type: "preprint"
+    location: "arXiv:1405.4535 [math.CO] (2014), Conjecture 1"
+    relationship: "background"
+    note: "Primary source formulating Conjecture 1 on the existence of I disjoint J-mark Golomb rulers in every set of H(I, J) positive integers."
+    license: "unknown"
+    author_endorsement: "not-contacted"
+  - title: "Some constructive results on Disjoint Golomb Rulers"
+    authors:
+      - "Xiaodong Xu"
+      - "Baoxin Xiu"
+      - "Changjun Fan"
+      - "Meilian Liang"
+    id: "https://arxiv.org/abs/2409.14409"
+    type: "preprint"
+    location: "arXiv:2409.14409 [math.CO] (2024), Conjecture 1"
+    relationship: "background"
+    note: "Follow-up paper restating Conjecture 1 as the open main conjecture on disjoint Golomb rulers, building on Kløve (1990), Shearer (1998), and Komlós–Sulyok–Szemerédi (1975)."
+    license: "unknown"
+    author_endorsement: "not-contacted"
+
+related_formalizations:
+  - id: "https://github.com/google-deepmind/formal-conjectures/blob/main/FormalConjectures/Arxiv/1405.4535/DisjointGolombRulers.lean"
+    relationship: "independent"
+    note: "Formal Conjectures problem statement whose definitions (IsSidon, IsDGRFamily, HasDGRIn, IsLeastDGRScope) and open conjecture (Arxiv.«1405.4535».disjoint_golomb_rulers) are matched verbatim and negated."
+
+status:
+  scope: >-
+    Complete, self-contained unconditional disproof of Conjecture 1 of
+    Xiu–Fan–Liang (2014) and Xu–Xiu–Fan–Liang (2024) at I = 2, J = 9, including
+    pure-kernel proofs of the optimal Golomb ruler length lower bounds G(1..9),
+    uniqueness up to reflection of the length-44 9-mark optimal Golomb ruler,
+    exact scope H(2, 9) = 46, and non-existence of two disjoint 9-mark Golomb
+    rulers in A = {1, ..., 47} \ {2}. Characterizing all pairs (I, J) for which
+    the analogous statement holds remains open.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["Gemini"]
+      framework: "Google DeepMind multi-agent proving harness"
+      tool_setup: "Gemini multi-agent system performing counterexample discovery, self-contained Lean 4 formalization, independent statement and axiom verification, and companion LaTeX exposition, with Lean 4 kernel checking against Mathlib."
+      cost:
+        wall_time: "approximately 1.5 hours end-to-end"
+        spend_usd: "not tracked"
+        hardware: "cloud compute"
+      prompting_notes: "Problem sourced from Google DeepMind's Formal Conjectures repository (arXiv:1405.4535 and arXiv:2409.14409, Conjecture 1); counterexample discovered, formalized in Lean 4 without sorry, native_decide, or non-standard axioms, and audited independently."
+  spend_usd: "not tracked"
+  notes: "Human author directed problem selection, prior-art verification, and submission review; Gemini agents identified the (I, J) = (2, 9) punctured-interval counterexample, proved its validity in DisjointGolombRulers.lean using a verified pure-kernel branch-and-bound classifier, and prepared paper/disjoint_golomb_rulers.tex."
+
+fidelity:
+  divergences: "none known"
+
+review:
+  status: "self-assessed"
+  reviewers:
+    - "Shubham Milind Phal"
+  notes: "Verified via the Lean 4 kernel and comparator (zero sorry, zero native_decide, strictly standard axioms propext, Classical.choice, Quot.sound), byte-for-byte definition and statement audit against Formal Conjectures and Conjecture 1 of arXiv:1405.4535 and arXiv:2409.14409, independent exhaustive ruler enumeration, and declaration-level alignment check against paper/disjoint_golomb_rulers.tex."
+
+alignment:
+  namespace: "Arxiv.«1405.4535»"
+  statements:
+    - source: "Proposition 1.2 (paper/disjoint_golomb_rulers.tex); exact interval scope H(2, 9) = 46"
+      lean: "Arxiv.«1405.4535».isLeastDGRScope_two_nine"
+      module: "DisjointGolombRulers"
+      status: "proved"
+      note: "Proves IsLeastDGRScope 2 9 46 via two disjoint length-44 9-mark rulers in {1, ..., 46} and the lower bound G(9) >= 44."
+    - source: "Theorem 1.3 (paper/disjoint_golomb_rulers.tex); 46-element counterexample set {1, ..., 47} \\ {2}"
+      lean: "Arxiv.«1405.4535».not_hasDGRIn_two_nine_punctured"
+      module: "DisjointGolombRulers"
+      status: "proved"
+      note: "Proves that (Finset.Icc 1 47).erase 2 (cardinality 46, all elements positive) contains no two disjoint 9-mark Golomb rulers."
+    - source: "Theorem 1.1 (paper/disjoint_golomb_rulers.tex); disproof of Conjecture 1 of Xiu–Fan–Liang (arXiv:1405.4535) and Xu–Xiu–Fan–Liang (arXiv:2409.14409)"
+      lean: "Arxiv.«1405.4535».disjoint_golomb_rulers"
+      module: "DisjointGolombRulers"
+      status: "proved"
+      note: "Exact negation of Arxiv.«1405.4535».disjoint_golomb_rulers in google-deepmind/formal-conjectures."
+
+acknowledgements: "Built with Lean 4 and Mathlib by the mathlib community. Problem statement sourced from Xiu, Fan, and Liang (2014), Xu, Xiu, Fan, and Liang (2024), and Google DeepMind's Formal Conjectures repository."

@@ -1,0 +1,16 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "Arxiv.«1405.4535».disjoint_golomb_rulers",
+    "Arxiv.«1405.4535».isLeastDGRScope_two_nine",
+    "Arxiv.«1405.4535».not_hasDGRIn_two_nine_punctured"
+  ],
+  "definition_names": [],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}

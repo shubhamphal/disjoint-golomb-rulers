@@ -1,0 +1,518 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[dvipsnames]{xcolor}
+\usepackage[colorlinks=true,linkcolor=MidnightBlue,citecolor=MidnightBlue,urlcolor=MidnightBlue,
+  pdftitle={A Counterexample to the Disjoint Golomb Rulers Conjecture},
+  pdfsubject={Disjoint Golomb Rulers Conjecture (arXiv:1405.4535, Conjecture 1)}]{hyperref}
+
+\setlength{\textwidth}{6.1in}
+\setlength{\textheight}{8.5in}
+\calclayout
+
+\numberwithin{equation}{section}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+
+\definecolor{formalgray}{HTML}{4F5B66}
+\newcommand{\lcode}[1]{\texttt{#1}}
+\newcommand{\formalref}[1]{%
+  \leavevmode\par\nobreak\vskip 2pt\noindent
+  {\footnotesize\raggedright\color{formalgray}\textup{[Lean~4: #1]}\par}%
+  \nobreak\vskip 3pt\noindent\ignorespaces}
+\newcommand{\leandecl}[2]{\lcode{#1}~\textup{(l.~#2)}}
+
+\title[A Counterexample to the Disjoint Golomb Rulers Conjecture]{A Counterexample to the Disjoint Golomb Rulers Conjecture}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+
+\date{December 2026}
+
+\subjclass[2020]{Primary 05B10, 11B75; Secondary 05D05, 68V20}
+\keywords{Disjoint Golomb rulers, Sidon sets, optimal Golomb rulers, punctured intervals, branch-and-bound, formal verification, Lean 4}
+
+\begin{document}
+
+\begin{abstract}
+A finite set of integers $R$ is a \emph{$J$-mark Golomb ruler} (equivalently, a $J$-element Sidon set) if $|R| = J$ and all $\binom{J}{2}$ positive differences $b - a$ with $a, b \in R$ and $a < b$ are distinct. For positive integers $I$ and $J$, let $H(I, J)$ denote the least positive integer $N$ such that the interval $\{1, \ldots, N\}$ contains $I$ pairwise disjoint $J$-mark Golomb rulers. Xiu, Fan, and Liang (2014, Conjecture~1), and again Xu, Xiu, Fan, and Liang (2024, Conjecture~1), conjectured that for all $I, J \ge 1$, every set of $H(I, J)$ positive integers contains $I$ pairwise disjoint $J$-mark Golomb rulers.
+
+We disprove this conjecture at $(I, J) = (2, 9)$. We show that $H(2, 9) = 46$, whereas the $46$-element singly punctured interval
+\[
+  A = \{1, \ldots, 47\} \setminus \{2\} = \{1, 3, 4, \ldots, 47\}
+\]
+contains no two disjoint $9$-mark Golomb rulers. Because the optimal $9$-mark Golomb ruler has length $G(9) = 44$ and is unique up to reflection, any $9$-mark Golomb ruler in $A$ not containing $1$ lies in $\{3, \ldots, 47\}$ and must equal either $S_1 = \{3, 4, 8, 15, 28, 30, 38, 44, 47\}$ or $S_2 = \{3, 6, 12, 20, 22, 35, 42, 46, 47\}$; neither $A \setminus S_1$ nor $A \setminus S_2$ admits a $9$-mark Golomb ruler. In fact, $A$ contains precisely $13$ nine-mark Golomb rulers, every pair of which intersects. The entire proof---including the optimal Golomb ruler lower bounds $G(1), \ldots, G(9)$, uniqueness of the length-$44$ nine-mark ruler, the equality $H(2, 9) = 46$, and the counterexample $A$---has been formally verified from scratch inside the Lean~4 kernel against Mathlib using standard axioms only.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}\label{sec:intro}
+
+A finite set of integers $R = \{a_0 < a_1 < \cdots < a_{J-1}\}$ is a \emph{$J$-mark Golomb ruler} if its $\binom{J}{2}$ positive pairwise differences $a_j - a_i$ ($0 \le i < j < J$) are all distinct; equivalently, $R$ is a \emph{Sidon set} (or $B_2$-set), meaning that $x_1 + x_2 = y_1 + y_2$ for $x_1, x_2, y_1, y_2 \in R$ implies $\{x_1, x_2\} = \{y_1, y_2\}$. The \emph{length} (or \emph{span}) of a nonempty ruler $R$ is $\max R - \min R$, and we write $G(J)$ for the minimum length of a $J$-mark Golomb ruler, with $G(1) = 0$. Since their introduction by Sidon and the foundational extremal estimates of Erd\H{o}s and Tur\'an~\cite{ET41}, finite Sidon sets and optimal Golomb rulers have been studied extensively both in additive combinatorics and in information theory, where distinct-difference sets control intermodulation interference and self-orthogonal convolutional coding; see, for example, Kl\o ve~\cite{Kl90} and Shearer~\cite{Sh90,Sh98}.
+
+Following Kl\o ve~\cite{Kl90}, Shearer~\cite{Sh98}, Xiu, Fan, and Liang~\cite{XFL14}, and Xu, Xiu, Fan, and Liang~\cite{XXFL24}, a collection $\{R_1, \ldots, R_I\}$ of $J$-mark Golomb rulers contained in a finite set $A \subset \N$ is called an \emph{$(I, J)$-family of disjoint Golomb rulers} in $A$ if the rulers are pairwise mark-disjoint, that is, $R_p \cap R_q = \emptyset$ for all $1 \le p < q \le I$. (Distinct rulers in the family are permitted to share internal differences.) For positive integers $I$ and $J$, define the minimum interval scope
+\begin{equation}\label{eq:def-H}
+  H(I, J) \coloneqq \min \bigl\{ N \ge 1 : \{1, \ldots, N\} \text{ contains } I \text{ pairwise disjoint } J\text{-mark Golomb rulers} \bigr\}.
+\end{equation}
+The set on the right-hand side is always nonempty: for instance, $\{2^0, 2^1, \ldots, 2^{IJ-1}\}$ is an $IJ$-element Sidon subset of $\{1, \ldots, 2^{IJ-1}\}$ and partitions arbitrarily into $I$ disjoint $J$-mark Golomb rulers. Note that for $I = 1$ one simply has $H(1, J) = G(J) + 1$, whereas for general $I, J \ge 1$ ordering $I$ disjoint $J$-mark rulers in $\{1, \ldots, N\}$ by their least elements immediately yields the lower bound
+\begin{equation}\label{eq:trivial-H}
+  H(I, J) \ge G(J) + I.
+\end{equation}
+Indeed, if $R_1, \ldots, R_I \subseteq \{1, \ldots, N\}$ are pairwise disjoint $J$-mark Golomb rulers with $\min R_1 < \cdots < \min R_I$, then $\min R_I \ge I$ and hence $N \ge \max R_I \ge \min R_I + G(J) \ge G(J) + I$. Kl\o ve~\cite{Kl90} investigated $H(I, J)$ systematically, determining exact values for small parameters and relating large-$I$ behavior to packings and Sidon partitions of intervals, and Shearer~\cite{Sh98} improved a number of upper bounds via explicit constructions.
+
+A natural extremal generalization replaces the initial interval $\{1, \ldots, N\}$ by an arbitrary $N$-element set $A$ of positive integers. For $I = 1$, Koml\'os, Sulyok, and Szemer\'edi~\cite{KSS75} proved that every $N$-element set of integers contains a Sidon subset of size at least $c \sqrt{N}$ for an absolute constant $c > 0$, showing that up to a constant factor general sets contain Sidon subsets as large as intervals of the same cardinality. Motivated by the $I = 1$ threshold problem and exact behavior for small parameters, Xiu, Fan, and Liang~\cite[Conjecture~1]{XFL14} proposed the following conjecture, which was restated verbatim a decade later as the main open conjecture of Xu, Xiu, Fan, and Liang~\cite[Conjecture~1]{XXFL24} (and catalogued among the open problems in~\cite{FC26,We26}):
+
+\medskip
+\noindent\textbf{Disjoint Golomb Rulers Conjecture} (Xiu--Fan--Liang~\cite{XFL14}; Xu--Xiu--Fan--Liang~\cite{XXFL24})\textbf{.}
+\emph{Let $I$ and $J$ be positive integers. If $A$ is any set of positive integers with $|A| = H(I, J)$, then $A$ contains $I$ pairwise disjoint $J$-mark Golomb rulers.}
+\medskip
+
+Equivalently, the conjecture asserts that among all $N$-element sets of positive integers, the contiguous interval $\{1, \ldots, N\}$ is always a worst case for finding $I$ pairwise disjoint $J$-mark Golomb rulers. For very small $J$ this holds: $H(I, 1) = I$ and $H(I, 2) = 2I$ are immediate because every $1$- or $2$-element set is a Golomb ruler, and for $J = 3$ a $3$-mark Golomb ruler is simply a $3$-element set that is not a $3$-term arithmetic progression~\cite{XFL14,XXFL24}.
+
+\subsection{Main results}
+The purpose of this note is to show that the Disjoint Golomb Rulers Conjecture is false already for two rulers ($I = 2$) of $J = 9$ marks, via a remarkably simple counterexample of size $46$.
+
+\begin{theorem}[Disproof of the Disjoint Golomb Rulers Conjecture]\label{thm:main}
+\formalref{\leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}disjoint\_\allowbreak{}golomb\_\allowbreak{}rulers}{1523}}
+It is false that for all positive integers $I$ and $J$, every finite set $A$ of $H(I, J)$ positive integers contains $I$ pairwise disjoint $J$-mark Golomb rulers. Specifically, the assertion fails for $I = 2$ and $J = 9$.
+\end{theorem}
+
+Theorem~\ref{thm:main} is an immediate consequence of two concrete statements at $(I, J) = (2, 9)$: the exact evaluation $H(2, 9) = 46$, and the absence of two disjoint $9$-mark Golomb rulers in a singly punctured interval of cardinality $46$.
+
+\begin{proposition}[Exact interval scope for $(I, J) = (2, 9)$]\label{prop:scope}
+\formalref{\leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}isLeastDGRScope\_\allowbreak{}two\_\allowbreak{}nine}{1493}}
+We have $H(2, 9) = 46$. Explicitly, the two $9$-element subsets of $\{1, \ldots, 46\}$
+\begin{align}
+  R_1 &= \{1, 4, 10, 18, 20, 33, 40, 44, 45\}, \label{eq:R1}\\
+  R_2 &= \{2, 3, 7, 14, 27, 29, 37, 43, 46\} \label{eq:R2}
+\end{align}
+are pairwise disjoint $9$-mark Golomb rulers, whereas for every $1 \le M \le 45$ the interval $\{1, \ldots, M\}$ does not contain two disjoint $9$-mark Golomb rulers.
+\end{proposition}
+
+\begin{theorem}[Punctured-interval counterexample]\label{thm:punctured}
+\formalref{\leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}not\_\allowbreak{}hasDGRIn\_\allowbreak{}two\_\allowbreak{}nine\_\allowbreak{}punctured}{1514}}
+The $46$-element set of positive integers
+\begin{equation}\label{eq:setA}
+  A \coloneqq \{1, \ldots, 47\} \setminus \{2\} = \{1, 3, 4, 5, \ldots, 47\}
+\end{equation}
+contains no two pairwise disjoint $9$-mark Golomb rulers.
+\end{theorem}
+
+\subsection{Geometric mechanism of the counterexample}\label{subsec:mechanism}
+The failure of Conjecture~1 on $A$ admits a transparent structural explanation. The optimal $9$-mark Golomb ruler has length $G(9) = 44$ and is unique up to reflection:
+\begin{equation}\label{eq:ogr9}
+  R_\star = \{0, 1, 5, 12, 25, 27, 35, 41, 44\}, \qquad
+  R_\star' = 44 - R_\star = \{0, 3, 9, 17, 19, 32, 39, 43, 44\}.
+\end{equation}
+In the interval $\{1, \ldots, 46\}$, the translated copies $R_1 = 1 + R_\star'$ and $R_2 = 2 + R_\star = 47 - R_1$ happen to be completely disjoint, so~\eqref{eq:trivial-H} holds with equality: $H(2, 9) = G(9) + 2 = 46$. Every disjoint pair of $9$-mark rulers in $\{1, \ldots, 46\}$ must have minimum elements $1$ and $2$.
+
+Expanding the ambient interval by one element to $\{1, \ldots, 47\}$ and deleting the single point $2$ preserves the cardinality $|A| = 46$ while destroying all rulers with minimum element $2$. If $R, S \subseteq A$ were disjoint $9$-mark Golomb rulers, then at most one of them could contain $1$; assuming $1 \notin S$, we obtain $S \subseteq \{3, \ldots, 47\}$. Since $47 - 3 = 44 = G(9)$, the ruler $S$ has zero slack and is forced to be one of the two optimal translates
+\begin{align}
+  S_1 &= 3 + R_\star = \{3, 4, 8, 15, 28, 30, 38, 44, 47\}, \label{eq:S1}\\
+  S_2 &= 3 + R_\star' = \{3, 6, 12, 20, 22, 35, 42, 46, 47\}. \label{eq:S2}
+\end{align}
+Now consider the hypothetical partner $R \subseteq A \setminus S$:
+\begin{itemize}[leftmargin=2em]
+  \item If $S = S_2$, then $2 \notin A$ and $3, 46, 47 \in S_2$, so $R \subseteq \{1, \ldots, 45\} \setminus \{2, 3\}$. Again $45 - 1 = 44 = G(9)$, forcing $R - 1 \in \{R_\star, R_\star'\}$. Since $2 \notin R$ excludes $1 + R_\star$, the sole remaining candidate is $R = 1 + R_\star' = R_1$---which collides with $S_2$ at the single mark $20 \in R_1 \cap S_2$.
+  \item If $S = S_1$, then $2 \notin A$ and $3, 47 \in S_1$, forcing $\min R = 1$ and $\max R \in \{45, 46\}$. Thus $R - 1$ must be a canonical $9$-mark Golomb ruler of length $44$ or $45$ avoiding $(S_1 - 1) \cup \{1\} = \{1, 2, 3, 7, 14, 27, 29, 37, 43\}$. No such ruler exists: in fact, every canonical $9$-mark Golomb ruler of length $44$ or $45$ already intersects the four-element prefix $\{1, 2, 3, 7\}$ (corresponding to marks $\{2, 3, 4, 8\}$).
+\end{itemize}
+By reflection $x \mapsto 48 - x$, the mirror set $A' = \{1, \ldots, 47\} \setminus \{46\}$ is likewise a $46$-element counterexample. In fact, $J = 9$ is the smallest mark count for which a singly punctured interval $\{1, \ldots, H(2, J) + 1\} \setminus \{k\}$ contains no two disjoint $J$-mark Golomb rulers, and $k \in \{2, 46\}$ are the only two failing punctures at $J = 9$ (Remark~\ref{rem:punctures}).
+
+\subsection{Self-contained formal proof}
+Rather than relying on external tables of Golomb rulers or unverified computer searches, we prove every step---including the lower bounds $G(J)$ for $1 \le J \le 9$, the uniqueness of $\{R_\star, R_\star'\}$ at length $44$, and the non-existence of a disjoint partner in $A \setminus S_1$ and $A \setminus S_2$---via a compact branch-and-bound classifier proved sound from first principles and executed directly by kernel reduction in Lean~4 (without \lcode{native\_\allowbreak{}decide} or custom axioms). Sections~\ref{sec:prelim}--\ref{sec:disproof} present the complete mathematical proof, and Section~\ref{sec:formal} documents the Lean~4 formalization and declaration-level correspondence.
+
+\section{Preliminaries and the Interval Scope \texorpdfstring{$H(2, 9) = 46$}{H(2, 9) = 46}}\label{sec:prelim}
+
+We begin by recording the exact definitions used in the formal statement~\cite{FC26} and verifying their equivalence with the difference-set formulation of Golomb rulers. Throughout, $\N = \{0, 1, 2, \ldots\}$ denotes the natural numbers, and for $a \le b$ in $\N$ we write $[a, b] \coloneqq \{x \in \N : a \le x \le b\}$.
+
+\begin{definition}[Sidon sets and disjoint Golomb ruler families]\label{def:dgr}
+\formalref{\leandecl{IsSidon}{33}, \leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}IsDGRFamily}{40}, \leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}HasDGRIn}{46}, \leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}IsLeastDGRScope}{50}}
+\leavevmode
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=2.2em]
+  \item A subset $S$ of a commutative additive monoid is \emph{Sidon} (\lcode{IsSidon}) if for all $i_1, j_1, i_2, j_2 \in S$,
+  \[
+    i_1 + i_2 = j_1 + j_2 \implies (i_1 = j_1 \wedge i_2 = j_2) \;\vee\; (i_1 = j_2 \wedge i_2 = j_1).
+  \]
+  \item For $I, J \in \N$ and a finite set $A \subset \N$, a finite collection $\mathcal{R}$ of finite subsets of $\N$ is an \emph{$(I, J)$-DGR family in $A$} (\lcode{IsDGRFamily I J A R}) if $|\mathcal{R}| = I$, every $r \in \mathcal{R}$ satisfies $r \subseteq A$, $|r| = J$, and $\lcode{IsSidon}(r)$, and any two distinct $r, s \in \mathcal{R}$ satisfy $r \cap s = \emptyset$. We say $A$ \emph{contains an $(I, J)$-DGR} (\lcode{HasDGRIn I J A}) if such a family $\mathcal{R}$ exists.
+  \item An integer $N \in \N$ is the \emph{least $(I, J)$-DGR scope} (\lcode{IsLeastDGRScope I J N}), written $N = H(I, J)$, if $N > 0$, $[1, N]$ contains an $(I, J)$-DGR, and no $[1, M]$ with $0 < M < N$ contains an $(I, J)$-DGR.
+\end{enumerate}
+\end{definition}
+
+\begin{lemma}[Distinct positive differences and symmetries]\label{lem:sidon-basic}
+\formalref{\leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}isSidon\_\allowbreak{}of\_\allowbreak{}diff\_\allowbreak{}inj}{199}, \leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}isSidon\_\allowbreak{}diff\_\allowbreak{}inj}{254}, \leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}isSidon\_\allowbreak{}shift\_\allowbreak{}sub}{265}, \leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}isSidon\_\allowbreak{}reflect}{274}}
+A subset $S \subseteq \N$ is Sidon if and only if for all $a_1, b_1, a_2, b_2 \in S$ with $a_1 < b_1$ and $a_2 < b_2$, the equality $b_1 - a_1 = b_2 - a_2$ implies $a_1 = a_2$ and $b_1 = b_2$. Consequently:
+\begin{enumerate}[label=\textup{(\alph*)},leftmargin=2.2em]
+  \item If $S \subseteq \N$ is Sidon and $c \in \N$ satisfies $c \le x$ for all $x \in S$, then $S - c = \{x - c : x \in S\}$ is Sidon.
+  \item If $f_0 < f_1 < \cdots < f_{n-1} \le M$ in $\N$ form a Sidon set, then the reflected sequence $f'_i \coloneqq M - f_{n-1-i}$ ($0 \le i < n$) is strictly increasing and forms a Sidon set.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Suppose positive differences in $S$ are injective, and let $i_1, j_1, i_2, j_2 \in S$ satisfy $i_1 + i_2 = j_1 + j_2$. If $i_1 = j_1$, then $i_2 = j_2$. If $i_1 < j_1$, then $j_2 < i_2$ and $j_1 - i_1 = i_2 - j_2$, so injectivity gives $i_1 = j_2$ and $j_1 = i_2$. If $j_1 < i_1$, then $i_2 < j_2$ and $i_1 - j_1 = j_2 - i_2$, giving $j_1 = i_2$ and $i_1 = j_2$. Conversely, suppose $S$ is Sidon and $a_1 < b_1$, $a_2 < b_2$ in $S$ satisfy $b_1 - a_1 = b_2 - a_2$. Then $b_1 + a_2 = b_2 + a_1$; since $b_1 = a_1$ is excluded by $a_1 < b_1$, the Sidon property yields $b_1 = b_2$ and $a_2 = a_1$.
+
+Claims~(a) and~(b) follow immediately because $(x_1 - c) + (x_2 - c) = (y_1 - c) + (y_2 - c)$ implies $x_1 + x_2 = y_1 + y_2$ when $x_1, x_2, y_1, y_2 \ge c$, and $(M - x_1) + (M - x_2) = (M - y_1) + (M - y_2)$ implies $x_1 + x_2 = y_1 + y_2$ when $x_1, x_2, y_1, y_2 \le M$.
+\end{proof}
+
+A finite subset $R \subset \N$ of cardinality $J$ is therefore a $J$-mark Golomb ruler if and only if $\lcode{IsSidon}(R)$ holds. We now verify the constructive upper bound $H(2, 9) \le 46$ directly, and show how the lower bound $G(9) \ge 44$ (proved in Proposition~\ref{prop:ogr-bounds} below) immediately gives $H(2, 9) = 46$.
+
+\begin{lemma}[Upper bound $H(2, 9) \le 46$]\label{lem:ub46}
+\formalref{\leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}isGolombListAux\_\allowbreak{}spec}{144}, \leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}isSidon\_\allowbreak{}toFinset\_\allowbreak{}of\_\allowbreak{}isGolombList}{213}, \leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}hasDGRIn\_\allowbreak{}two\_\allowbreak{}nine\_\allowbreak{}46}{222}}
+The interval $[1, 46]$ contains two pairwise disjoint $9$-mark Golomb rulers, namely $R_1$ and $R_2$ in \eqref{eq:R1}--\eqref{eq:R2}.
+\end{lemma}
+
+\begin{proof}
+Both $R_1 = \{1, 4, 10, 18, 20, 33, 40, 44, 45\}$ and $R_2 = \{2, 3, 7, 14, 27, 29, 37, 43, 46\}$ are $9$-element subsets of $[1, 46]$. Their union is the $18$-element set
+\[
+  \{1, 2, 3, 4, 7, 10, 14, 18, 20, 27, 29, 33, 37, 40, 43, 44, 45, 46\},
+\]
+so $R_1 \cap R_2 = \emptyset$ (and in particular $R_1 \neq R_2$). Listing the $\binom{9}{2} = 36$ positive differences $b - a$ ($a < b$) of $R_1$ by increasing upper mark $b$ gives:
+\begin{align*}
+  b = 4&: \; 3; &
+  b = 10&: \; 6, 9;\\
+  b = 18&: \; 8, 14, 17; &
+  b = 20&: \; 2, 10, 16, 19;\\
+  b = 33&: \; 13, 15, 23, 29, 32; &
+  b = 40&: \; 7, 20, 22, 30, 36, 39;\\
+  b = 44&: \; 4, 11, 24, 26, 34, 40, 43; &
+  b = 45&: \; 1, 5, 12, 25, 27, 35, 41, 44.
+\end{align*}
+These $36$ values are precisely $[1, 44] \setminus \{18, 21, 28, 31, 33, 37, 38, 42\}$, each occurring once; hence $R_1$ is Sidon by Lemma~\ref{lem:sidon-basic}. Finally, $R_2 = \{47 - x : x \in R_1\}$ has the exact same set of positive differences (and in Lean is independently checked by the verified incremental bitmask procedure \lcode{isGolombListAux}), so $R_2$ is also Sidon. Thus $\{R_1, R_2\}$ is a $(2, 9)$-DGR family in $[1, 46]$.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:scope} assuming Proposition~\ref{prop:ogr-bounds}]
+By Lemma~\ref{lem:ub46}, $[1, 46]$ contains a $(2, 9)$-DGR and $46 > 0$. Conversely, suppose $1 \le M < 46$ and $\{r, s\}$ ($r \neq s$) is a $(2, 9)$-DGR family in $[1, M]$. Writing the elements of $r$ in increasing order as $1 \le g_0 < g_1 < \cdots < g_8 \le M \le 45$, Proposition~\ref{prop:ogr-bounds} yields $g_8 - g_0 \ge G(9) = 44$, forcing $g_0 = 1$ and hence $1 \in r$. By the same argument $1 \in s$, contradicting $r \cap s = \emptyset$.
+\end{proof}
+
+\section{Missing-Difference Pruning and Optimal \texorpdfstring{$9$}{9}-Mark Rulers}\label{sec:ogr}
+
+To establish $G(9) = 44$, the uniqueness of the length-$44$ nine-mark ruler up to reflection, and the absence of any disjoint $9$-mark partner in $A$, we combine sub-ruler length bounds with Shearer's missing-difference inequality~\cite{Sh90} in a bidirectional branch-and-bound procedure.
+
+\subsection{The weighted mark--difference identity}
+Let $n \ge 1$, put $m \coloneqq n - 1$, and write $\mathcal{U}_n \coloneqq \{(i, j) \in \{0, \ldots, m\}^2 : i < j\}$, so that $|\mathcal{U}_n| = n(n - 1)/2$.
+
+\begin{lemma}[Weighted difference sum]\label{lem:weighted-diff}
+\formalref{\leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}card\_\allowbreak{}upperPairs}{288}, \leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}weighted\_\allowbreak{}diff\_\allowbreak{}sum}{342}}
+For every $n \ge 1$ and every strictly increasing sequence $f_0 < f_1 < \cdots < f_{n-1}$ in $\N$, setting $m = n - 1$,
+\begin{equation}\label{eq:weighted-diff}
+  \sum_{(i, j) \in \mathcal{U}_n} (f_j - f_i)
+  + \sum_{\substack{0 \le i \le m \\ 2i < m}} (m - 2i) f_i
+  = \sum_{\substack{0 \le i \le m \\ 2i > m}} (2i - m) f_i.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Working in $\Z$, each index $k \in \{0, \ldots, m\}$ appears as the second coordinate $j = k$ in exactly $k$ pairs $(i, k) \in \mathcal{U}_n$ (namely $0 \le i < k$) and as the first coordinate $i = k$ in exactly $m - k$ pairs $(k, j) \in \mathcal{U}_n$ (namely $k < j \le m$). Therefore
+\[
+  \sum_{(i, j) \in \mathcal{U}_n} (f_j - f_i)
+  = \sum_{k=0}^{m} k f_k - \sum_{k=0}^{m} (m - k) f_k
+  = \sum_{k=0}^{m} (2k - m) f_k.
+\]
+Splitting the index range according to $2k < m$, $2k = m$ (where $2k - m = 0$), and $2k > m$, and moving the negative terms $(2k - m) f_k = -(m - 2k) f_k$ for $2k < m$ to the left-hand side yields~\eqref{eq:weighted-diff}.
+\end{proof}
+
+\begin{lemma}[Greedy bound on missing differences]\label{lem:top-unused}
+\formalref{\leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}sum\_\allowbreak{}Icc\_\allowbreak{}one}{331}, \leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}sumTopUnused\_\allowbreak{}ge}{450}}
+Let $n \ge 2$ and let $0 = f_0 < f_1 < \cdots < f_{n-1} = M$ be a Sidon sequence in $\N$, so that $M \ge \binom{n}{2}$. For any subset $D_0 \subseteq D \coloneqq \{f_j - f_i : (i, j) \in \mathcal{U}_n\}$, let $\tau(c, M, D_0)$ denote the sum of the $\min(c, |[1, M] \setminus D_0|)$ largest elements of $[1, M] \setminus D_0$, where $c \coloneqq M - \binom{n}{2}$. Then
+\begin{equation}\label{eq:diff-sum-lb}
+  \sum_{(i, j) \in \mathcal{U}_n} (f_j - f_i)
+  \ge \frac{M(M + 1)}{2} - \tau(c, M, D_0).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+By Lemma~\ref{lem:sidon-basic}, the map $(i, j) \mapsto f_j - f_i$ is a bijection from $\mathcal{U}_n$ onto $D \subseteq [1, M]$, so $|D| = \binom{n}{2}$ and the complement $U \coloneqq [1, M] \setminus D$ has cardinality $c = M - \binom{n}{2}$ and is disjoint from $D_0$. By induction on $d \ge 0$, every $s$-element subset $V \subseteq [1, d] \setminus D_0$ satisfies $\sum_{u \in V} u \le \tau(s, d, D_0)$: if $d \in D_0$ then $V \subseteq [1, d - 1] \setminus D_0$; if $d \notin D_0$ and $s \ge 1$, then either $d \in V$ (remove $d$) or $d \notin V$ (replace an arbitrary $w \in V$, which satisfies $w \le d - 1 < d$, by $d$). Applying this with $d = M$ and $V = U$ gives $\sum_{u \in U} u \le \tau(c, M, D_0)$. Since $\sum_{d \in D} d + \sum_{u \in U} u = \sum_{x=1}^{M} x = M(M + 1)/2$, inequality~\eqref{eq:diff-sum-lb} follows.
+\end{proof}
+
+\subsection{Soundness of bidirectional branch-and-bound}
+Write a list of certified lower bounds as $g = (g_0, g_1, \ldots, g_{r-1}) \in \N^r$, extended by $g_t \coloneqq 0$ for $t \ge r$. We say that $g$ is a \emph{valid span table} (\lcode{SpanLB g}) if every strictly increasing Sidon sequence $h_0 < h_1 < \cdots < h_t$ in $\N$ satisfies $h_t - h_0 \ge g_t$. Whenever $g$ is valid and $f_0 < \cdots < f_{n-1}$ is Sidon, restricting $f$ to $\{a, a + 1, \ldots, b\}$ for any $0 \le a \le b < n$ gives the sub-ruler inequality
+\begin{equation}\label{eq:slice}
+  f_b - f_a \ge g_{b - a}.
+\end{equation}
+
+Fix $n \ge 2$, target span $M \ge \binom{n}{2}$, an allowed mark set $\Omega \subseteq [0, M]$, and an excluded mark set $E \subseteq [0, M]$ (taken to be $E = \emptyset$ when proving non-existence, and $E = R_\star$ when proving uniqueness). Consider a partial bidirectional assignment in which the first $k \ge 1$ marks $f_0, \ldots, f_{k-1}$ and the last $q \ge 1$ marks $f_{n-q}, \ldots, f_{n-1}$ have been placed (with $k + q \le n$), recording:
+\begin{itemize}[leftmargin=2em]
+  \item the set of placed indices $P_{k,q} = \{0, \ldots, k - 1\} \cup \{n - q, \ldots, n - 1\}$ and frontier marks $a_L = f_{k-1}$, $a_R = f_{n-q}$;
+  \item the forward mark bitmask $F = \{f_i : i \in P_{k,q}\}$, reflected mark bitmask $\widetilde{F} = \{M - f_i : i \in P_{k,q}\}$, and placed-difference bitmask $D_0 = \{f_j - f_i : i, j \in P_{k,q},\, i < j\}$;
+  \item the accumulated outer sums ($m = n - 1$)
+  \[
+    L_{k,q} = \sum_{\substack{i \in P_{k,q} \\ 2i > m}} (2i - m) f_i, \qquad
+    R_{k,q} = \sum_{\substack{i \in P_{k,q} \\ 2i < m}} (m - 2i) f_i.
+  \]
+\end{itemize}
+For the unplaced indices $k \le v < n - q$, applying~\eqref{eq:slice} with $(a, b) = (k - 1, v)$ when $2v < m$ and with $(a, b) = (v, n - q)$ when $2v > m$ gives
+\begin{equation}\label{eq:inner-bounds}
+  f_v \ge a_L + g_{v + 1 - k} \quad (2v < m), \qquad
+  f_v \le a_R - g_{n - q - v} \quad (2v > m),
+\end{equation}
+together with the frontier gap $a_R - a_L \ge g_{n - (k + q) + 1}$. Combining Lemma~\ref{lem:weighted-diff}, Lemma~\ref{lem:top-unused}, and~\eqref{eq:inner-bounds} yields the necessary condition
+\begin{equation}\label{eq:prune}
+\begin{aligned}
+  &R_{k,q} + \Bigl(\frac{M(M+1)}{2} - \tau(c, M, D_0)\Bigr)
+    + \sum_{\substack{k \le v < n - q \\ 2v < m}} (m - 2v)(a_L + g_{v + 1 - k}) \\
+  &\qquad\qquad \le L_{k,q}
+    + \sum_{\substack{k \le v < n - q \\ 2v > m}} (2v - m)(a_R - g_{n - q - v}),
+\end{aligned}
+\end{equation}
+with $a_R \ge g_{n - q - v}$ for every $k \le v < n - q$ satisfying $2v > m$.
+
+\begin{lemma}[Soundness of the branch-and-bound classifier]\label{lem:bnb-sound}
+\formalref{\leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}spanLB\_\allowbreak{}slice}{497}, \leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}stateInv\_\allowbreak{}step}{640}, \leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}dfsNoRuler\_\allowbreak{}sound}{772}, \leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}noRulerSpan\_\allowbreak{}spec}{1069}}
+Let $g$ be a valid span table and $n \ge 2$. Given $M \in \N$, bitmasks encoding $\Omega, E \subseteq \N$, and a symmetry flag $\sigma \in \{\mathrm{false}, \mathrm{true}\}$, the recursive procedure \lcode{noRulerSpan} initializes $(k, q) = (1, 1)$ at $(f_0, f_{n-1}) = (0, M)$ (returning $\mathrm{true}$ immediately if $M < \binom{n}{2}$ or $\{0, M\} \nsubseteq \Omega$) and alternates branching on $x = f_k \in [a_L + 1, a_R - g_{n-(k+q)}]$ (when $k \le q$) and $x = f_{n-q-1} \in [a_L + g_{n-(k+q)}, a_R - 1]$ (when $k > q$, further capped by $M - a_L - 1$ at $(k, q) = (2, 1)$ if $\sigma = \mathrm{true}$). At each step it prunes branches failing $a_R - a_L \ge g_{n-(k+q)+1}$, failing~\eqref{eq:prune}, failing $x \in \Omega$, or introducing a duplicate difference in
+\[
+  \Delta_-(x) = \{x - f_i : i \in P_{k,q},\, f_i < x\}, \qquad
+  \Delta_+(x) = \{f_j - x : j \in P_{k,q},\, f_j > x\}
+\]
+(tested via $\Delta_-(x) \cap \Delta_+(x) = \emptyset$ and $(\Delta_-(x) \cup \Delta_+(x)) \cap D_0 = \emptyset$, using single bit-shifts of $\widetilde{F}$ and $F$), and at a full assignment $k + q = n$ checks whether the placed mark set $F$ equals $E$.
+
+If $\lcode{noRulerSpan}(g, n, M, \Omega, E, \sigma) = \mathrm{true}$, then every strictly increasing Sidon sequence $0 = f_0 < f_1 < \cdots < f_{n-1} = M$ with $\{f_0, \ldots, f_{n-1}\} \subseteq \Omega$ (and satisfying $f_1 < M - f_{n-2}$ whenever $\sigma = \mathrm{true}$ and $n \ge 4$) satisfies $\{f_0, \ldots, f_{n-1}\} = E$; in particular, when $E = \emptyset$, no such sequence exists.
+\end{lemma}
+
+\begin{proof}
+Suppose $0 = f_0 < \cdots < f_{n-1} = M$ is such a sequence. Then $M \ge |D| = \binom{n}{2}$ and $0, M \in \Omega$, so initialization reaches $(k, q) = (1, 1)$ with $P_{1,1} = \{0, n - 1\}$, $a_L = 0$, $a_R = M$, $F = \widetilde{F} = \{0, M\}$, $D_0 = \{M\}$, $L_{1,1} = m M$, and $R_{1,1} = 0$, satisfying all state invariants.
+
+We proceed by induction on the remaining steps $n - (k + q)$. If $k + q = n$, then $P_{k,q} = \{0, \ldots, n - 1\}$ and the terminal check forces $\{f_0, \ldots, f_{n-1}\} = F = E$. If $k + q < n$, the true sequence satisfies $a_R - a_L \ge g_{n-(k+q)+1}$ by~\eqref{eq:slice} and satisfies~\eqref{eq:prune} (together with $a_R \ge g_{n-q-v}$) by Lemmas~\ref{lem:weighted-diff} and~\ref{lem:top-unused}, so neither pruning guard triggers. Let $u = k$ if $k \le q$ and $u = n - q - 1$ if $k > q$; then $u \notin P_{k,q}$ and the true mark $x = f_u \in \Omega$ lies in the enumerated interval by~\eqref{eq:slice} and strict monotonicity (and, when $\sigma = \mathrm{true}$ and $(k, q) = (2, 1)$, we have $n \ge 4$, $a_L = f_1$, $u = n - 2$, and $f_{n-2} \le M - f_1 - 1$ by the symmetry hypothesis). Shifting $\widetilde{F}$ right by $M - x$ sets bit $d$ iff $M - x + d = M - f_i$ for some $i \in P_{k,q}$, i.e.\ $i < u$ and $x - f_i = d$; shifting $F$ right by $x$ sets bit $d$ iff $x + d = f_j$ for some $j \in P_{k,q}$, i.e.\ $u < j$ and $f_j - x = d$. By Lemma~\ref{lem:sidon-basic}, $\Delta_-(x)$ and $\Delta_+(x)$ are disjoint from each other and from $D_0$: an overlap between $\Delta_-(x)$ and $\Delta_+(x)$ would yield $x - f_i = f_j - x$ with $i < u < j$ (forcing $i = u$), and an overlap with $f_{j'} - f_{i'} \in D_0$ would force either $j' = u \in P_{k,q}$ or $i' = u \in P_{k,q}$. Hence the branch $x = f_u$ is unpruned, preserves all state invariants for $P_{k+1,q}$ or $P_{k,q+1}$, and evaluates to $\mathrm{true}$, completing the induction.
+\end{proof}
+
+\subsection{Optimal Golomb ruler bounds through nine marks and uniqueness of OGR-9}
+Starting from the trivial table $g^{(1)} = (0)$, Lemma~\ref{lem:bnb-sound} certifies each successive lower bound $G(J)$ and then classifies all $9$-mark rulers of length $44$.
+
+\begin{table}[t]
+\centering
+\caption{Exact optimal Golomb ruler lengths $G(J)$ for $1 \le J \le 9$, an optimal $J$-mark ruler of length $G(J)$, and the corresponding two-ruler interval scope $H(2, J)$. The lower bounds $G(J)$ are proved inductively in Proposition~\ref{prop:ogr-bounds}.}\label{tab:ogr}
+\small
+\begin{tabular}{@{}cccl@{}}
+\toprule
+$J$ & $G(J)$ & $H(2, J)$ & Optimal $J$-mark Golomb ruler of length $G(J)$ \\
+\midrule
+$1$ & $0$  & $2$  & $\{0\}$ \\
+$2$ & $1$  & $4$  & $\{0, 1\}$ \\
+$3$ & $3$  & $6$  & $\{0, 1, 3\}$ \\
+$4$ & $6$  & $9$  & $\{0, 1, 4, 6\}$ \\
+$5$ & $11$ & $13$ & $\{0, 1, 4, 9, 11\}$ \\
+$6$ & $17$ & $19$ & $\{0, 1, 4, 10, 12, 17\}$ \\
+$7$ & $25$ & $27$ & $\{0, 1, 4, 10, 18, 23, 25\}$ \\
+$8$ & $34$ & $37$ & $\{0, 1, 4, 9, 15, 22, 32, 34\}$ \\
+$9$ & $44$ & $46$ & $\{0, 1, 5, 12, 25, 27, 35, 41, 44\}$ (unique up to reflection) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{proposition}[Optimal lengths $G(1), \ldots, G(9)$ and uniqueness of OGR-9]\label{prop:ogr-bounds}
+\formalref{\leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}spanLB\_\allowbreak{}snoc\_\allowbreak{}of}{1146}, \leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}spanLB\_\allowbreak{}ogrTable}{1241}, \leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}unique\_\allowbreak{}ogr9}{1263}}
+\leavevmode
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=2.2em]
+  \item The nine-entry list $(0, 1, 3, 6, 11, 17, 25, 34, 44)$ is a valid span table; together with the explicit rulers in Table~\ref{tab:ogr}, this gives $G(J)$ for all $1 \le J \le 9$, and in particular $G(9) = 44$.
+  \item Every $9$-mark Golomb ruler $R \subseteq [0, 44]$ with $0, 44 \in R$ equals either $R_\star$ or $R_\star' = 44 - R_\star$ from~\eqref{eq:ogr9}.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(i) For $t = 0$ the bound $h_0 - h_0 \ge 0$ is trivial. Suppose $g = (g_0, \ldots, g_{t-1})$ ($t \ge 1$) is a valid span table and $\lcode{noRulerSpan}(g, t + 1, M, [0, M], \emptyset, \mathrm{true}) = \mathrm{true}$ for every $0 \le M < B$. Given any strictly increasing Sidon sequence $h_0 < \cdots < h_t$ in $\N$, set $f_i \coloneqq h_i - h_0$ and $M \coloneqq f_t = h_t - h_0$; by Lemma~\ref{lem:sidon-basic}(a), $0 = f_0 < \cdots < f_t = M$ is Sidon. If $t + 1 \ge 4$, the endpoint differences $f_1 - f_0 = f_1$ and $f_t - f_{t-1} = M - f_{t-1}$ are distinct by Lemma~\ref{lem:sidon-basic}; replacing $f$ by its reflection $f'_i = M - f_{t-i}$ (Lemma~\ref{lem:sidon-basic}(b)) if $f_1 > M - f_{t-1}$, we may assume without loss of generality that $f_1 < M - f_{t-1}$. Were $M < B$, Lemma~\ref{lem:bnb-sound} with $E = \emptyset$ would give $0 \in \{f_0, \ldots, f_t\} = \emptyset$, a contradiction. Thus $M \ge B$, extending $g$ by $g_t = B$.
+
+Applying this extension step sequentially with $B = 1, 3, 6, 11, 17, 25, 34, 44$ (note that for $M < \binom{t+1}{2}$ the check is immediate, leaving only $M \in [36, 43]$ at $t = 8$, discharged by kernel evaluation of \lcode{checkOGR9\_\allowbreak{}a}, \lcode{checkOGR9\_\allowbreak{}b}, and \lcode{checkOGR9\_\allowbreak{}c}) yields validity of $g^* = (0, 1, 3, 6, 11, 17, 25, 34, 44)$. In particular $G(9) \ge 44$, and $R_1 - 1 = R_\star'$ from Lemma~\ref{lem:ub46} shows $G(9) = 44$.
+
+(ii) Let $R = \{0 = f_0 < f_1 < \cdots < f_8 = 44\}$ be a $9$-mark Golomb ruler. By Lemma~\ref{lem:sidon-basic}, $f_1 \neq 44 - f_7$. Kernel evaluation confirms $\lcode{noRulerSpan}(g^*, 9, 44, [0, 44], R_\star, \mathrm{true}) = \mathrm{true}$ (\lcode{unique\_\allowbreak{}ogr9}). If $f_1 < 44 - f_7$, Lemma~\ref{lem:bnb-sound} directly gives $R = R_\star$; if $f_1 > 44 - f_7$, applying Lemma~\ref{lem:bnb-sound} to the reflected ruler $f'_i = 44 - f_{8-i}$ (which satisfies $f'_1 = 44 - f_7 < f_1 = 44 - f'_7$) gives $44 - R = R_\star$, hence $R = 44 - R_\star = R_\star'$.
+\end{proof}
+
+As proved at the end of Section~\ref{sec:prelim}, Proposition~\ref{prop:ogr-bounds}(i) completes the proof of Proposition~\ref{prop:scope}.
+
+\section{Disproof at \texorpdfstring{$(I, J) = (2, 9)$}{(I, J) = (2, 9)}}\label{sec:disproof}
+
+Recall the $46$-element punctured interval $A = [1, 47] \setminus \{2\}$ from~\eqref{eq:setA} and the two optimal translates $S_1 = 3 + R_\star$ and $S_2 = 3 + R_\star' = 47 - R_\star$ from~\eqref{eq:S1}--\eqref{eq:S2}.
+
+\begin{lemma}[Classification of $9$-mark rulers in {$[3, 47]$}]\label{lem:rulers-3-47}
+\formalref{\leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}ruler9\_\allowbreak{}in\_\allowbreak{}Icc\_\allowbreak{}3\_\allowbreak{}47}{1318}}
+Every $9$-mark Golomb ruler $S \subseteq [3, 47]$ equals $S_1$ or $S_2$.
+\end{lemma}
+
+\begin{proof}
+Enumerate $S$ in increasing order as $3 \le g_0 < g_1 < \cdots < g_8 \le 47$. By Proposition~\ref{prop:ogr-bounds}(i), $g_8 - g_0 \ge 44$, which forces $g_0 = 3$ and $g_8 = 47$. Setting $f_i \coloneqq g_i - 3$, Lemma~\ref{lem:sidon-basic}(a) shows that $S - 3 = \{0 = f_0 < \cdots < f_8 = 44\}$ is a $9$-mark Golomb ruler contained in $[0, 44]$. By Proposition~\ref{prop:ogr-bounds}(ii), $S - 3 \in \{R_\star, 44 - R_\star\}$, and therefore $S \in \{3 + R_\star, 47 - R_\star\} = \{S_1, S_2\}$.
+\end{proof}
+
+\begin{lemma}[Non-existence of a disjoint partner in $A$]\label{lem:no-partner}
+\formalref{\leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}testBit\_\allowbreak{}shiftedAvoidMask}{1273}, \leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}no\_\allowbreak{}ruler\_\allowbreak{}avoid\_\allowbreak{}sA\_\allowbreak{}44}{1305}, \leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}no\_\allowbreak{}ruler\_\allowbreak{}avoid\_\allowbreak{}sA\_\allowbreak{}45}{1310}, \leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}no\_\allowbreak{}ruler\_\allowbreak{}avoid\_\allowbreak{}sB\_\allowbreak{}44}{1315}, \leandecl{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}not\_\allowbreak{}ruler9\_\allowbreak{}in\_\allowbreak{}setA\_\allowbreak{}sdiff}{1408}}
+There is no $9$-mark Golomb ruler $R \subseteq A$ satisfying either $R \cap S_1 = \emptyset$ or $R \cap S_2 = \emptyset$.
+\end{lemma}
+
+\begin{proof}
+Suppose for contradiction that $R = \{g_0 < g_1 < \cdots < g_8\} \subseteq A$ is a $9$-mark Golomb ruler disjoint from $S_i$ for some $i \in \{1, 2\}$, and define the shifted allowed set
+\[
+  \Omega_i \coloneqq \{x - 1 : x \in A \setminus S_i\} = [0, 46] \setminus \bigl(\{1\} \cup (S_i - 1)\bigr).
+\]
+By Proposition~\ref{prop:ogr-bounds}(i), $g_8 - g_0 \ge 44$, and since $g_0, g_8 \in A = [1, 47] \setminus \{2\}$ we have $g_0 \in \{1, 3\}$. However, $3 \in S_1 \cap S_2$ and $47 \in S_1 \cap S_2$, so disjointness from $S_i$ forces $g_0 \neq 3$ and $g_8 \neq 47$, leaving $g_0 = 1$ and $g_8 \in \{45, 46\}$. Setting $f_j \coloneqq g_j - 1$, Lemma~\ref{lem:sidon-basic}(a) gives a strictly increasing Sidon sequence $0 = f_0 < f_1 < \cdots < f_8 = g_8 - 1$ with $\{f_0, \ldots, f_8\} \subseteq \Omega_i$.
+\begin{itemize}[leftmargin=2em]
+  \item \emph{Case 1: $i = 1$ ($R \cap S_1 = \emptyset$).} Here $f_8 \in \{44, 45\}$, and
+  \[
+    \Omega_1 = [0, 46] \setminus \{1, 2, 3, 7, 14, 27, 29, 37, 43, 46\}.
+  \]
+  With the valid span table $g^* = (0, 1, 3, 6, 11, 17, 25, 34, 44)$ from Proposition~\ref{prop:ogr-bounds}(i), kernel evaluation verifies both
+  \[
+    \lcode{noRulerSpan}(g^*, 9, 44, \Omega_1, \emptyset, \mathrm{false}) = \mathrm{true}, \qquad
+    \lcode{noRulerSpan}(g^*, 9, 45, \Omega_1, \emptyset, \mathrm{false}) = \mathrm{true},
+  \]
+  contradicting Lemma~\ref{lem:bnb-sound} in both subcases $f_8 = 44$ and $f_8 = 45$.
+  \item \emph{Case 2: $i = 2$ ($R \cap S_2 = \emptyset$).} Since $46 \in S_2$ as well, we have $g_8 \neq 46$, forcing $g_8 = 45$ and $f_8 = 44$. Proposition~\ref{prop:ogr-bounds}(ii) now immediately yields $\{f_0, \ldots, f_8\} \in \{R_\star, R_\star'\}$; yet $1 \in R_\star \setminus \Omega_2$ (as $2 \notin A$) and $19 \in R_\star' \setminus \Omega_2$ (as $20 \in S_2$), a contradiction. (In the Lean proof this case is likewise discharged in a single call $\lcode{noRulerSpan}(g^*, 9, 44, \Omega_2, \emptyset, \mathrm{false}) = \mathrm{true}$.)\qedhere
+\end{itemize}
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:punctured}]
+Suppose $\mathcal{R}$ is a $(2, 9)$-DGR family in $A$. Since $|\mathcal{R}| = 2$, write $\mathcal{R} = \{r, s\}$ with $r \neq s$; then $r$ and $s$ are disjoint $9$-mark Golomb rulers contained in $A$. Note that every subset $t \subseteq A$ with $1 \notin t$ satisfies $t \subseteq [3, 47]$, because $A = [1, 47] \setminus \{2\}$. If $1 \in s$, then disjointness implies $1 \notin r$, so $r \subseteq [3, 47]$; Lemma~\ref{lem:rulers-3-47} gives $r \in \{S_1, S_2\}$, and then $s \subseteq A$ is disjoint from $S_1$ or $S_2$, contradicting Lemma~\ref{lem:no-partner}. If $1 \notin s$, then $s \subseteq [3, 47]$, so $s \in \{S_1, S_2\}$ by Lemma~\ref{lem:rulers-3-47}, and $r \subseteq A$ contradicts Lemma~\ref{lem:no-partner}.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Assume the Disjoint Golomb Rulers Conjecture holds, and instantiate it at $I = 2 > 0$ and $J = 9 > 0$ to obtain $N \in \N$ satisfying $\lcode{IsLeastDGRScope}(2, 9, N)$ such that every $N$-element set of positive integers contains a $(2, 9)$-DGR. By Proposition~\ref{prop:scope} (indeed, already by Lemma~\ref{lem:ub46} and the minimality clause of $\lcode{IsLeastDGRScope}$), we have $N = 46$ (in particular $N \le 46$). The set $A = [1, 47] \setminus \{2\}$ has cardinality $|A| = 47 - 1 = 46$, and every element $a \in A$ satisfies $a \ge 1 > 0$. Applying the hypothesis to $A$ (or, using only $N \le 46$, to any $N$-element subset $A' \subseteq A$ and observing that any $(2, 9)$-DGR in $A'$ is a $(2, 9)$-DGR in $A$) yields $\lcode{HasDGRIn}(2, 9, A)$, contradicting Theorem~\ref{thm:punctured}.
+\end{proof}
+
+\subsection{Complete ruler census of \texorpdfstring{$A$}{A} and remarks}\label{subsec:census}
+
+Although Lemma~\ref{lem:no-partner} requires only the non-existence of a $9$-mark Golomb ruler in $A \setminus S_1$ and $A \setminus S_2$, it is illuminating to inspect all $9$-mark Golomb rulers contained in $A$. Up to translation, there are $18$ directed $9$-mark Golomb rulers of length at most $46$ ($9$ equivalence classes up to reflection): $2$ of length $44$, $8$ of length $45$, and $8$ of length $46$. Of these $18$ canonical rulers $T \subseteq [0, L]$ ($L \in \{44, 45, 46\}$), seven contain the mark $1$ and therefore fail to embed at $\min = 1$ in $A$ (since $2 \notin A$), while the remaining $11$ yield valid rulers $1 + T \subseteq A$. Together with the two length-$44$ translates $S_1 = 3 + R_\star$ and $S_2 = 3 + R_\star'$ in $[3, 47]$, the set $A$ contains precisely $13$ nine-mark Golomb rulers, displayed in Table~\ref{tab:census}.
+
+\begin{table}[t]
+\centering
+\caption{All $13$ nine-mark Golomb rulers $Q_1, \ldots, Q_{11}, S_1, S_2$ contained in $A = \{1, \ldots, 47\} \setminus \{2\}$, ordered by span within $\{Q_1, \ldots, Q_{11}\}$, with their nonempty intersections with $S_1$ and $S_2$.}\label{tab:census}
+\small
+\begin{tabular}{@{}lclll@{}}
+\toprule
+Label & Span & Marks in $A$ & $Q \cap S_1$ & $Q \cap S_2$ \\
+\midrule
+$Q_1$    & $44$ & $\{1, 4, 10, 18, 20, 33, 40, 44, 45\}$ & $\{4, 44\}$      & $\{20\}$ \\
+$Q_2$    & $45$ & $\{1, 3, 7, 14, 19, 22, 36, 45, 46\}$  & $\{3\}$          & $\{3, 22, 46\}$ \\
+$Q_3$    & $45$ & $\{1, 3, 11, 25, 26, 30, 37, 43, 46\}$ & $\{3, 30\}$      & $\{3, 46\}$ \\
+$Q_4$    & $45$ & $\{1, 4, 8, 10, 22, 30, 35, 45, 46\}$  & $\{4, 8, 30\}$   & $\{22, 35, 46\}$ \\
+$Q_5$    & $45$ & $\{1, 4, 10, 17, 21, 22, 36, 44, 46\}$ & $\{4, 44\}$      & $\{22, 46\}$ \\
+$Q_6$    & $45$ & $\{1, 6, 8, 16, 22, 33, 42, 45, 46\}$  & $\{8\}$          & $\{6, 22, 42, 46\}$ \\
+$Q_7$    & $46$ & $\{1, 3, 11, 17, 20, 35, 42, 46, 47\}$ & $\{3, 47\}$      & $\{3, 20, 35, 42, 46, 47\}$ \\
+$Q_8$    & $46$ & $\{1, 4, 5, 11, 20, 22, 34, 42, 47\}$  & $\{4, 47\}$      & $\{20, 22, 42, 47\}$ \\
+$Q_9$    & $46$ & $\{1, 4, 6, 16, 20, 29, 40, 46, 47\}$  & $\{4, 47\}$      & $\{6, 20, 46, 47\}$ \\
+$Q_{10}$ & $46$ & $\{1, 5, 7, 14, 28, 31, 36, 46, 47\}$  & $\{28, 47\}$     & $\{46, 47\}$ \\
+$Q_{11}$ & $46$ & $\{1, 6, 14, 26, 28, 37, 43, 44, 47\}$ & $\{28, 44, 47\}$ & $\{6, 47\}$ \\
+\midrule
+$S_1$    & $44$ & $\{3, 4, 8, 15, 28, 30, 38, 44, 47\}$  & $S_1$            & $\{3, 47\}$ \\
+$S_2$    & $44$ & $\{3, 6, 12, 20, 22, 35, 42, 46, 47\}$ & $\{3, 47\}$      & $S_2$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Every pair among $Q_1, \ldots, Q_{11}$ intersects at $1$, the pair $(S_1, S_2)$ intersects at $\{3, 47\}$, and Table~\ref{tab:census} exhibits a common element in every remaining pair $(Q_i, S_1)$ and $(Q_i, S_2)$---with equality $|Q_i \cap S_j| = 1$ attained by $(Q_1, S_2)$ at $20$, $(Q_2, S_1)$ at $3$, and $(Q_6, S_1)$ at $8$. Thus all $\binom{13}{2} = 78$ pairs of $9$-mark Golomb rulers in $A$ intersect.
+
+\begin{remark}[Minimality among singly punctured intervals]\label{rem:punctures}
+Exhaustive inspection of the sets $A_{J,k} \coloneqq [1, H(2, J) + 1] \setminus \{k\}$ for $1 \le J \le 9$ and $1 \le k \le H(2, J) + 1$ (see Table~\ref{tab:ogr} for $H(2, J)$) shows that every $A_{J,k}$ with $1 \le J \le 8$ contains two disjoint $J$-mark Golomb rulers, while for $J = 9$ (where $[1, 47]$ contains $30$ nine-mark Golomb rulers in total) every $A_{9,k}$ except $k = 2$ and its reflection $k = 46$ contains two disjoint $9$-mark Golomb rulers. Note that equality $H(2, J) = G(J) + 2$ in~\eqref{eq:trivial-H} already holds for $J \in \{5, 6, 7\}$, where there are respectively $2$, $4$, and $5$ optimal rulers up to reflection; at $J = 9$, the coincidence of $H(2, 9) = G(9) + 2$ with the uniqueness of $R_\star$ up to reflection makes the single puncture at $2$ obstructive.
+\end{remark}
+
+\begin{remark}[Open problems]\label{rem:open}
+For positive integers $I$ and $J$, let $Y(I, J)$ denote the least positive integer $N$ such that \emph{every} set of $N$ positive integers contains $I$ pairwise disjoint $J$-mark Golomb rulers (when such a finite threshold exists; by the Koml\'os--Sulyok--Szemer\'edi theorem~\cite{KSS75} and iterated removal of $J$-mark Sidon subsets, $Y(I, J)$ is finite for all $I, J \ge 1$). Proposition~\ref{prop:scope} and Theorem~\ref{thm:punctured} establish the strict inequality
+\[
+  Y(2, 9) \ge 47 > 46 = H(2, 9).
+\]
+Several natural questions remain:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+  \item Determine the exact value of $Y(2, 9)$, and find the smallest $J$ for which $Y(2, J) > H(2, J)$ (in particular, decide whether $Y(2, J) = H(2, J)$ for each $5 \le J \le 8$).
+  \item Characterize the pairs $(I, J)$ satisfying $Y(I, J) = H(I, J)$: for fixed $J \ge 5$, does $Y(I, J) = H(I, J)$ hold once $I$ is sufficiently large (where $H(I, J) = IJ$ is conjectured~\cite{Kl90,XFL14,XXFL24}), and for fixed $I \ge 1$, how fast does the gap $Y(I, J) - H(I, J)$ grow as $J \to \infty$?
+\end{enumerate}
+\end{remark}
+
+\section{Formal Verification in Lean 4}\label{sec:formal}
+
+All definitions, intermediate lemmas, and main results of Sections~\ref{sec:intro}--\ref{sec:disproof} are formalized in a single self-contained 1,564-line Lean~4 file, \lcode{DisjointGolombRulers.lean}, built against Mathlib and importing only seven elementary modules (\lcode{Algebra.\allowbreak{}BigOperators.\allowbreak{}Group.\allowbreak{}Finset.\allowbreak{}Basic}, \lcode{Algebra.\allowbreak{}Order.\allowbreak{}BigOperators.\allowbreak{}Group.\allowbreak{}Finset}, \lcode{Data.\allowbreak{}Finset.\allowbreak{}Card}, \lcode{Order.\allowbreak{}Interval.\allowbreak{}Finset.\allowbreak{}Nat}, \lcode{Data.\allowbreak{}Finset.\allowbreak{}Sort}, \lcode{Data.\allowbreak{}Nat.\allowbreak{}Bitwise}, and \lcode{Tactic.\allowbreak{}Ring}).
+
+\begin{table}[t]
+\centering
+\caption{Correspondence between mathematical statements in this paper and Lean~4 declarations in \lcode{DisjointGolombRulers.lean} (namespace \lcode{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}}, except top-level \lcode{IsSidon}).}\label{tab:lean}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Paper reference & Lean~4 declaration & Line \\
+\midrule
+Definition~\ref{def:dgr}            & \lcode{IsSidon}, \lcode{IsDGRFamily}, \lcode{HasDGRIn}, \lcode{IsLeastDGRScope} & 33--50 \\
+Lemma~\ref{lem:sidon-basic}         & \lcode{isSidon\_\allowbreak{}of\_\allowbreak{}diff\_\allowbreak{}inj}, \lcode{isSidon\_\allowbreak{}diff\_\allowbreak{}inj}                       & 199, 254 \\
+Lemma~\ref{lem:sidon-basic}(a),(b)  & \lcode{isSidon\_\allowbreak{}shift\_\allowbreak{}sub}, \lcode{isSidon\_\allowbreak{}reflect}                           & 265, 274 \\
+Lemma~\ref{lem:ub46}                & \lcode{isGolombListAux\_\allowbreak{}spec}, \lcode{hasDGRIn\_\allowbreak{}two\_\allowbreak{}nine\_\allowbreak{}46}                  & 144, 222 \\
+Lemma~\ref{lem:weighted-diff}       & \lcode{card\_\allowbreak{}upperPairs}, \lcode{weighted\_\allowbreak{}diff\_\allowbreak{}sum}                           & 288, 342 \\
+Lemma~\ref{lem:top-unused}          & \lcode{sum\_\allowbreak{}Icc\_\allowbreak{}one}, \lcode{sumTopUnused\_\allowbreak{}ge}                                 & 331, 450 \\
+Lemma~\ref{lem:bnb-sound}           & \lcode{stateInv\_\allowbreak{}step}, \lcode{dfsNoRuler\_\allowbreak{}sound}, \lcode{noRulerSpan\_\allowbreak{}spec}    & 640, 772, 1069 \\
+Proposition~\ref{prop:ogr-bounds}   & \lcode{spanLB\_\allowbreak{}snoc\_\allowbreak{}of}, \lcode{spanLB\_\allowbreak{}ogrTable}, \lcode{unique\_\allowbreak{}ogr9}        & 1146, 1241, 1263 \\
+Lemma~\ref{lem:rulers-3-47}         & \lcode{ruler9\_\allowbreak{}in\_\allowbreak{}Icc\_\allowbreak{}3\_\allowbreak{}47}                                                  & 1318 \\
+Lemma~\ref{lem:no-partner}          & \lcode{not\_\allowbreak{}ruler9\_\allowbreak{}in\_\allowbreak{}setA\_\allowbreak{}sdiff}                                            & 1408 \\
+Proposition~\ref{prop:scope}        & \lcode{isLeastDGRScope\_\allowbreak{}two\_\allowbreak{}nine}                                              & 1493 \\
+Theorem~\ref{thm:punctured}         & \lcode{not\_\allowbreak{}hasDGRIn\_\allowbreak{}two\_\allowbreak{}nine\_\allowbreak{}punctured}                                     & 1514 \\
+Theorem~\ref{thm:main}              & \lcode{disjoint\_\allowbreak{}golomb\_\allowbreak{}rulers}                                                & 1523 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Three aspects of the verification merit brief mention:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+  \item \emph{Exact statement fidelity.} The four definitions \lcode{IsSidon}, \lcode{IsDGRFamily}, \lcode{HasDGRIn}, and \lcode{IsLeastDGRScope} match the Formal Conjectures repository~\cite{FC26} verbatim, and \lcode{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}disjoint\_\allowbreak{}golomb\_\allowbreak{}rulers} proves the exact logical negation of the open conjecture statement without modifying any binder, type, or hypothesis.
+  \item \emph{Pure-kernel evaluation.} Every finite branch-and-bound obligation---namely \lcode{checkOGR9\_\allowbreak{}a}, \lcode{checkOGR9\_\allowbreak{}b}, \lcode{checkOGR9\_\allowbreak{}c} for $G(9) \ge 44$, \lcode{unique\_\allowbreak{}ogr9} for the uniqueness of $R_\star$ up to reflection, and \lcode{no\_\allowbreak{}ruler\_\allowbreak{}avoid\_\allowbreak{}sA\_\allowbreak{}44}, \lcode{no\_\allowbreak{}ruler\_\allowbreak{}avoid\_\allowbreak{}sA\_\allowbreak{}45}, \lcode{no\_\allowbreak{}ruler\_\allowbreak{}avoid\_\allowbreak{}sB\_\allowbreak{}44} for Lemma~\ref{lem:no-partner}---is proved by definitional reflexivity (\lcode{by rfl}) and therefore reduced directly inside Lean's trusted kernel, with zero invocations of \lcode{native\_\allowbreak{}decide} or external compiler trust.
+  \item \emph{Axiom and comparator audit.} All three exported theorems (\lcode{isLeastDGRScope\_\allowbreak{}two\_\allowbreak{}nine}, \lcode{not\_\allowbreak{}hasDGRIn\_\allowbreak{}two\_\allowbreak{}nine\_\allowbreak{}punctured}, and \lcode{disjoint\_\allowbreak{}golomb\_\allowbreak{}rulers}) contain zero \lcode{sorry} and depend exclusively on Lean's three standard foundational axioms \lcode{propext}, \lcode{Classical.choice}, and \lcode{Quot.sound}, as verified both by \lcode{\#guard\_\allowbreak{}msgs in \#print axioms} and by independent mechanical replay against a minimal 64-line \lcode{Challenge.lean} specification via \lcode{comparator}.
+\end{enumerate}
+
+\begin{thebibliography}{99}
+
+\bibitem{ET41}
+P.~Erd\H{o}s and P.~Tur\'an,
+\emph{On a problem of Sidon in additive number theory, and on some related problems},
+J.\ London Math.\ Soc.\ \textbf{16} (1941), no.~4, 212--215.
+
+\bibitem{FC26}
+The Formal Conjectures Authors,
+\emph{Formal Conjectures} (2026), \url{https://github.com/google-deepmind/formal-conjectures}, module \texttt{Arxiv.\allowbreak{}\guillemotleft{}1405.4535\guillemotright{}.\allowbreak{}DisjointGolombRulers}.
+
+\bibitem{Kl90}
+T.~Kl\o ve,
+\emph{Bounds and constructions of disjoint sets of distinct difference sets},
+IEEE Trans.\ Inform.\ Theory \textbf{36} (1990), no.~1, 184--190.
+
+\bibitem{KSS75}
+J.~Koml\'os, M.~Sulyok, and E.~Szemer\'edi,
+\emph{Linear problems in combinatorial number theory},
+Acta Math.\ Acad.\ Sci.\ Hungar.\ \textbf{26} (1975), no.~1--2, 113--121.
+
+\bibitem{Sh90}
+J.~B.~Shearer,
+\emph{Some new optimum Golomb rulers},
+IEEE Trans.\ Inform.\ Theory \textbf{36} (1990), no.~1, 183--184.
+
+\bibitem{Sh98}
+J.~B.~Shearer,
+\emph{Some new disjoint Golomb rulers},
+IEEE Trans.\ Inform.\ Theory \textbf{44} (1998), no.~7, 3151--3153.
+
+\bibitem{We26}
+E.~W.~Weisstein,
+\emph{Disjoint Golomb Rulers Conjecture},
+From MathWorld---A Wolfram Web Resource,
+\url{https://mathworld.wolfram.com/DisjointGolombRulersConjecture.html}.
+
+\bibitem{XFL14}
+B.~Xiu, C.~Fan, and M.~Liang,
+\emph{On disjoint Golomb rulers},
+preprint (2014), \href{https://arxiv.org/abs/1405.4535}{arXiv:1405.4535}.
+
+\bibitem{XXFL24}
+X.~Xu, B.~Xiu, C.~Fan, and M.~Liang,
+\emph{Some constructive results on disjoint Golomb rulers},
+preprint (2024), \href{https://arxiv.org/abs/2409.14409}{arXiv:2409.14409}.
+
+\end{thebibliography}
+
+\end{document}
