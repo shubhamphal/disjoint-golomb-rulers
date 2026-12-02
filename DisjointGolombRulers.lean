@@ -34,7 +34,7 @@ def IsSidon {α : Type*} [AddCommMonoid α] (A : Set α) : Prop :=
   ∀ᵉ (i₁ ∈ A) (j₁ ∈ A) (i₂ ∈ A) (j₂ ∈ A),
     i₁ + i₂ = j₁ + j₂ → (i₁ = j₁ ∧ i₂ = j₂) ∨ (i₁ = j₂ ∧ i₂ = j₁)
 
-namespace Arxiv.«1405.4535»
+namespace DisjointGolombRulers
 
 /-- A family of $I$ disjoint $J$-mark Golomb rulers contained in the finite set $A$. -/
 def IsDGRFamily (I J : ℕ) (A : Finset ℕ) (R : Finset (Finset ℕ)) : Prop :=
@@ -1542,23 +1542,23 @@ theorem disjoint_golomb_rulers :
 
 set_option linter.hashCommand false in
 /--
-info: 'Arxiv.«1405.4535».disjoint_golomb_rulers' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'DisjointGolombRulers.disjoint_golomb_rulers' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms disjoint_golomb_rulers
 
 set_option linter.hashCommand false in
 /--
-info: 'Arxiv.«1405.4535».isLeastDGRScope_two_nine' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'DisjointGolombRulers.isLeastDGRScope_two_nine' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms isLeastDGRScope_two_nine
 
 set_option linter.hashCommand false in
 /--
-info: 'Arxiv.«1405.4535».not_hasDGRIn_two_nine_punctured' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'DisjointGolombRulers.not_hasDGRIn_two_nine_punctured' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms not_hasDGRIn_two_nine_punctured
 
-end Arxiv.«1405.4535»
+end DisjointGolombRulers

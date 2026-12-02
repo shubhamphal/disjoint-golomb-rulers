@@ -15,13 +15,13 @@ $\{1, \ldots, N\}$ contains $I$ pairwise disjoint $J$-mark Golomb rulers (equiva
 Sidon sets). Conjecture 1 asserts that every set of $H(I, J)$ positive integers contains $I$
 pairwise disjoint $J$-mark Golomb rulers. We refute this at $(I, J) = (2, 9)$:
 
-1. **`Arxiv.«1405.4535».isLeastDGRScope_two_nine`**: $H(2, 9) = 46$, witnessed in $\{1, \ldots, 46\}$
+1. **`DisjointGolombRulers.isLeastDGRScope_two_nine`**: $H(2, 9) = 46$, witnessed in $\{1, \ldots, 46\}$
    by the disjoint $9$-mark Golomb rulers $\{1, 4, 10, 18, 20, 33, 40, 44, 45\}$ and
    $\{2, 3, 7, 14, 27, 29, 37, 43, 46\}$ and obstructed below $46$ by the optimal Golomb ruler
    length $G(9) = 44$.
-2. **`Arxiv.«1405.4535».not_hasDGRIn_two_nine_punctured`**: The $46$-element punctured interval
+2. **`DisjointGolombRulers.not_hasDGRIn_two_nine_punctured`**: The $46$-element punctured interval
    $A = \{1, \ldots, 47\} \setminus \{2\}$ contains no two disjoint $9$-mark Golomb rulers.
-3. **`Arxiv.«1405.4535».disjoint_golomb_rulers`**: Exact negation of Conjecture 1.
+3. **`DisjointGolombRulers.disjoint_golomb_rulers`**: Exact negation of Conjecture 1.
 
 The proof establishes the optimal Golomb ruler length lower bounds $G(1), \ldots, G(9)$, the
 uniqueness (up to reflection) of the length-$44$ $9$-mark ruler, and the non-existence of a disjoint

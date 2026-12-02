@@ -2,9 +2,9 @@
   "challenge_module": "Challenge",
   "solution_module": "Solution",
   "theorem_names": [
-    "Arxiv.«1405.4535».disjoint_golomb_rulers",
-    "Arxiv.«1405.4535».isLeastDGRScope_two_nine",
-    "Arxiv.«1405.4535».not_hasDGRIn_two_nine_punctured"
+    "DisjointGolombRulers.disjoint_golomb_rulers",
+    "DisjointGolombRulers.isLeastDGRScope_two_nine",
+    "DisjointGolombRulers.not_hasDGRIn_two_nine_punctured"
   ],
   "definition_names": [],
   "permitted_axioms": [

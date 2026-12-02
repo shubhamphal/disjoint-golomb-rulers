@@ -27,7 +27,7 @@ def IsSidon {α : Type*} [AddCommMonoid α] (A : Set α) : Prop :=
   ∀ᵉ (i₁ ∈ A) (j₁ ∈ A) (i₂ ∈ A) (j₂ ∈ A),
     i₁ + i₂ = j₁ + j₂ → (i₁ = j₁ ∧ i₂ = j₂) ∨ (i₁ = j₂ ∧ i₂ = j₁)
 
-namespace Arxiv.«1405.4535»
+namespace DisjointGolombRulers
 
 /-- A family of $I$ disjoint $J$-mark Golomb rulers contained in the finite set $A$. -/
 def IsDGRFamily (I J : ℕ) (A : Finset ℕ) (R : Finset (Finset ℕ)) : Prop :=
@@ -61,4 +61,4 @@ theorem disjoint_golomb_rulers :
         ∀ A : Finset ℕ, (∀ a ∈ A, 0 < a) → A.card = N → HasDGRIn I J A) := by
   sorry
 
-end Arxiv.«1405.4535»
+end DisjointGolombRulers
